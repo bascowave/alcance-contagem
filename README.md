@@ -2,7 +2,7 @@
 
 Aplicativo web para contar as pessoas sentadas em um salão, com mapa das cadeiras em 2D e 3D.
 
-**Abrir:** https://bascowave.github.io/contagem-salao/
+**Abrir:** https://bascowave.github.io/alcance-contagem/
 
 - Toque ou arraste nas cadeiras para marcar, ou informe a quantidade por fileira.
 - Ajuste o número de cadeiras de cada fileira.
