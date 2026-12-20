@@ -1,71 +1,81 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Contagem do salão</title>
-<meta name="claude:search" content="Contador de pessoas para um salão de igreja com quatro blocos de cadeiras. A pessoa toca nas cadeiras ocupadas em um mapa 2D, ou informa quantas há por fileira, vê o salão em 3D, soma quem está fora das cadeiras e salva cada culto em um histórico. Visual de concreto, preto e vermelho. Também: mapa de assentos, contagem de público, ocupação de cadeiras.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080810">
+<title>Alcance Contagem</title>
+<meta name="claude:search" content="Contador de pessoas para um salão de igreja com quatro blocos de cadeiras, feito para o celular. A pessoa toca nas cadeiras ocupadas em um mapa 2D, ou informa quantas há por fileira, vê o salão em 3D, soma quem está fora das cadeiras e salva cada culto em um histórico. Visual escuro com ciano. Também: mapa de assentos, contagem de público, ocupação de cadeiras.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700&family=Raleway:wght@400;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eceae6,#1b1b1e);--ink:light-dark(#18181a,#f1efeb);--soft:light-dark(#57544f,#b5b1aa);--line:light-dark(#c6c2bb,#3d3d42);--card:light-dark(#fff,#27272b);--floor:light-dark(#cbc8c2,#48484d);--chair:light-dark(#2b2b2f,#111113);--red:#d8232c;--redtext:light-dark(#b5141d,#ff7b80)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#080810;--ink:#e8e4dc;--soft:#a9a6a5;--line:#2b2b3a;--card:#13131f;--floor:#161624;--chair:#55556b;--red:#2abfcc;--nav:calc(62px + env(safe-area-inset-bottom,0px))}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding:150px 0 140px}
+body{margin:0 auto;max-width:600px;min-height:100dvh;background:radial-gradient(90% 420px at 100% 60px,#14264a,transparent),radial-gradient(80% 380px at 0 100%,#3a1a14,transparent),var(--bg);color:var(--ink);font:400 16px/1.5 'DM Sans',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-bottom:calc(var(--nav) + 20px)}
+body[data-p=c]{padding-bottom:calc(var(--nav) + 84px)}
 [hidden]{display:none!important}
-header{background:#151517;color:#fff;padding:16px max(16px,2.5vw);display:flex;flex-wrap:wrap;gap:10px 32px;align-items:center;justify-content:space-between}
-h1{font-size:clamp(20px,3vw,28px);font-weight:800;line-height:1.1;margin:0}
-h2{font-size:19px;font-weight:800;margin:0 0 10px}
-.tot{display:flex;gap:22px;align-items:baseline;font-variant-numeric:tabular-nums}
-.tot b{font-size:40px;line-height:1;font-weight:800}.tot span{font-size:14px;color:#d0cdc7}.tot span b{font-size:20px;color:#fff}
-main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:24px;padding:18px max(16px,2.5vw) 48px;max-width:1500px;margin:auto}
+header{position:sticky;top:0;z-index:5;background:#080810f5;border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 12px}
+h1{font:800 18px/1.2 Raleway,'DM Sans',sans-serif;color:#fff;margin:0}h1 span{font-weight:400;border-left:1.5px solid #fff;margin-left:5px;padding-left:7px}
+h2{font:700 24px/1.15 'Playfair Display',Georgia,serif;color:#fff;margin:0 0 12px}
+.tot{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 0 8px;font-variant-numeric:lining-nums tabular-nums}
+#total{font:700 46px/1 'Playfair Display',Georgia,serif;font-variant-numeric:lining-nums;color:#fff}.tot span{font-size:15px;color:var(--soft)}.tot span b{color:var(--ink);font-weight:700}
 button,input{font:inherit;color:inherit}
-button{min-height:44px;padding:8px 14px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-weight:700;font-size:14px;cursor:pointer}
-button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button.go{background:var(--red);border-color:var(--red);color:#fff}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.bar>i{flex:1}
-.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
-#map{background:var(--floor);border:8px solid #151517;border-radius:4px;overflow:hidden;position:relative}
-#svg{display:block;width:100%;max-height:72vh;user-select:none;-webkit-user-select:none;cursor:pointer}
-#gl{height:min(66vh,620px);touch-action:none;cursor:grab}#gl canvas{display:block}
+button{min-height:46px;padding:6px 14px;border:1px solid var(--line);background:var(--card);border-radius:4px;font-weight:500;font-size:15px;cursor:pointer;touch-action:manipulation}
+button:active{border-color:var(--red)}button:disabled{opacity:.35}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:#123039;color:#7fe3ec;border-color:var(--red)}
+button.go{background:var(--red);border-color:var(--red);color:#080810;font-weight:700}
+main{padding:12px 16px 0}
+body[data-p=c] .pe,body[data-p=c] .ph,body[data-p=e] .pc,body[data-p=e] .ph,body[data-p=h] .pc,body[data-p=h] .pe{display:none!important}
+#tabs{display:grid;grid-template-columns:.8fr repeat(4,1fr);gap:6px;margin-bottom:10px}#tabs button{padding:5px 1px;font-size:13px;line-height:1.2;min-height:48px}
+.bar{display:flex;gap:8px;margin-bottom:12px}.bar button{flex:1}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:4px 0 0 4px;margin:0}.seg button:last-child{border-radius:0 4px 4px 0}.seg [aria-pressed=true]{position:relative}
+#map{background:var(--floor);border:1px solid var(--line);border-radius:6px;overflow:hidden;position:relative}
+#svg{display:block;width:100%;max-height:60vh;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+#gl{height:min(46vh,380px);touch-action:none}#gl canvas{display:block}
 #glmsg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;pointer-events:none}
 .c rect{fill:var(--chair)}.c .p,.c .r{display:none}
-.c.o rect{fill:var(--red)}.c.o .p{display:block;fill:#fff}
-.c.v .r{display:block;fill:#fff}
-.lb circle{fill:var(--card)}.lb text,.tx{font-weight:800;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
-.dk{fill:#19191b}.tw{fill:#fff!important}
-.hint{font-size:14px;color:var(--soft);margin:10px 0 0}
-section{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--line)}
-aside section:last-child{border:0}
-.blk{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 0;font-size:15px}
-.blk span{display:flex;justify-content:space-between}.blk:hover span{text-decoration:underline}
-.track{display:block;height:9px;background:var(--line);margin-top:5px}.track i{display:block;height:100%;background:var(--red)}
-.row{display:flex;align-items:center;gap:6px;padding:4px 0;font-variant-numeric:tabular-nums}
-.row>span{flex:1;font-size:15px}.row output{width:54px;text-align:center;font-weight:800}.row button{min-width:44px;padding:4px 8px}
-label{display:block;font-size:14px;margin-bottom:10px}
-input{display:block;width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 10px;margin-top:4px}
+.c.o rect{fill:var(--red)}.c.o .p{display:block;fill:#080810}
+.c.v .r{display:block}
+.lb circle{fill:#2b2b3f}.lb text,.tx{font-weight:700;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+.dk{fill:#07070d}.tw{fill:#fff!important}
+.hint{font-size:14px;color:var(--soft);margin:8px 0 0}
+section{padding-top:22px}.pe,.ph{padding-top:10px}.ph+.ph{padding-top:28px}
+.blk{display:block;width:100%;text-align:left;padding:11px 14px;margin-bottom:8px;font-size:16px}
+.blk>span:first-child{display:flex;justify-content:space-between}
+.track{display:block;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.track i{display:block;height:100%;background:var(--red)}.blk .track{margin-top:8px}
+.row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #1d1d2a;font-variant-numeric:tabular-nums}
+.row>span{flex:1}.row output{width:50px;text-align:center;font-weight:700}.row button{min-width:48px;font-size:20px;padding:0 8px}.row button[data-d="9"]{font-size:14px}
+.pe .row{padding:12px 0}.pe .row>span{font-size:17px}.pe output{font-size:24px}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:12px}
+input{display:block;width:100%;min-height:48px;font-size:16px;color:var(--ink);border:1px solid var(--line);border-radius:4px;background:var(--card);padding:8px 10px;margin-top:4px;-webkit-appearance:none;appearance:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ask{background:var(--card);border:2px solid var(--red);border-radius:6px;padding:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ask span{flex:1 1 200px}
-.h{padding:10px 0}.h div{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px}.h small{font-size:13px;color:var(--soft);display:block}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.bar button{padding:8px 10px;font-size:13px}.tot{gap:16px}#map{border-width:5px}}
-</style></head><body>
-<header><h1>Contagem do salão</h1><div class="tot" aria-live="polite"><div><b id="total">0</b> <span>pessoas</span></div><span><b id="free">0</b> cadeiras livres</span><span><b id="pct">0%</b> ocupado</span></div></header>
-<main><div>
-<div id="ask" class="ask" hidden><span id="askt"></span><button id="yes" class="go">Confirmar</button><button id="no">Cancelar</button></div>
-<div class="bar" id="tabs"></div>
-<div class="bar"><div class="seg"><button id="t-o">Ocupar</button><button id="t-v">Reservar</button></div><button id="undo">Desfazer</button><button id="clear">Limpar</button><i></i><button id="flip">Girar 180°</button><div class="seg"><button id="v2">2D</button><button id="v3">3D</button></div></div>
+.h{padding:12px 0}.h div{display:flex;justify-content:space-between;gap:10px;align-items:center}.h div>span{flex:1}.h b{font:700 26px/1 'Playfair Display',serif;font-variant-numeric:lining-nums}.h small{font-size:13px;color:var(--soft);display:block}.h .track{margin-top:8px}.h button{font-size:13px;padding:4px 10px}
+#tools,nav{position:fixed;left:0;right:0;margin:auto;max-width:600px;z-index:6}
+#tools{bottom:var(--nav);display:flex;gap:6px;padding:8px 16px;background:#0c0c16;border-top:1px solid var(--line)}
+#tools button{padding:4px 9px;font-size:14px;min-width:42px}#tools .seg:first-child{flex:1}#tools .seg:first-child button{flex:1}
+#tools svg,nav svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#more{position:absolute;right:16px;bottom:calc(100% + 6px);display:grid;gap:6px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:6px}#more button{text-align:left;padding:4px 16px}
+nav{bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:#0c0c16;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{border:0;background:none;min-height:61px;font-size:13px;color:var(--soft);padding:6px}nav button[aria-pressed=true]{background:none;color:var(--red)}
+#ask{position:fixed;inset:0;z-index:9;background:#000a;display:grid;place-items:end center}#ask div{width:100%;max-width:600px;background:var(--card);border-top:2px solid var(--red);padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))}#ask p{margin:0 0 16px;font-size:17px}#ask .bar{margin:0}
+</style></head><body data-p="c">
+<header><h1>Alcance <span>Contagem</span></h1><div class="tot"><div aria-live="polite"><b id="total">0</b> <span id="unit">pessoas</span></div><span><b id="free">0</b> livres · <b id="pct">0%</b> ocupado</span></div><span class="track"><i id="prog"></i></span></header>
+<main>
+<div class="pc"><div id="tabs"></div>
 <div id="map"><svg id="svg" role="img" aria-label="Mapa das cadeiras do salão"></svg><div id="gl" hidden></div><div id="glmsg" hidden></div></div>
-<p class="hint" id="hint"></p>
-</div><aside>
-<section id="panel"></section>
-<section><h2>Fora das cadeiras</h2><div id="extras"></div></section>
-<section><h2>Salvar culto</h2>
+<p class="hint" id="hint"></p></div>
+<section class="pc" id="panel"></section>
+<section class="pe"><h2>Fora das cadeiras</h2><div id="extras"></div><p class="hint">Estas pessoas entram no total, mas não na ocupação das cadeiras.</p></section>
+<section class="ph"><h2>Salvar culto</h2>
 <label>Nome<input id="nome" placeholder="Culto de domingo"></label>
 <div class="two"><label>Data<input id="data" type="date"></label><label>Horário<input id="hora" type="time"></label></div>
 <p class="hint" style="margin:0 0 12px">Data e horário em branco usam o momento do salvamento.</p>
 <div class="bar"><button class="go" id="save">Salvar contagem</button><button id="copy">Copiar resumo</button></div><div id="msg" class="hint" role="status"></div></section>
-<section><h2>Histórico</h2><div id="hist"></div></section>
-</aside></main>
+<section class="ph"><h2>Histórico</h2><div id="hist"></div></section>
+</main>
+<div id="tools" class="pc"><div class="seg"><button id="t-o">Ocupar</button><button id="t-v">Reservar</button></div><button id="undo" aria-label="Desfazer"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><div class="seg"><button id="v2">2D</button><button id="v3">3D</button></div><button id="mb" aria-label="Mais opções" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></svg></button><div id="more" hidden><button id="flip">Girar mapa</button><button id="clear">Limpar contagem</button></div></div>
+<nav><button id="nc" data-p="c"><svg viewBox="0 0 24 24"><path d="M7 4h10v8H7zM5 12h14v4H5zM7 16v4M17 16v4"/></svg>Cadeiras</button><button id="ne" data-p="e"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.5-6 6-6s6 2 6 6M19 8v6M16 11h6"/></svg>Extras</button><button id="nh" data-p="h"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Cultos</button></nav>
+<div id="ask" hidden role="dialog" aria-modal="true" aria-labelledby="askt"><div><p id="askt"></p><div class="bar" style="padding:0;border:0"><button id="no">Cancelar</button><button id="yes" class="go">Confirmar</button></div></div></div>
 <script>
 {
 const $=i=>document.getElementById(i),KEY='salao-v1';
@@ -113,11 +123,11 @@ const px=w=>($('map').clientWidth||360)/w;
 function paint(){
   for(const i in els){els[i].classList.toggle('o',occ.has(i));els[i].classList.toggle('v',res.has(i))}
   const c=cnt(seats),n=seats.length;
-  $('total').textContent=c+exs();$('free').textContent=n-c;$('pct').textContent=(n?Math.round(c/n*100):0)+'%';
+  $('total').textContent=c+exs();$('free').textContent=n-c;const pc=n?c/n*100:0;$('pct').textContent=pc>0&&pc<1?'<1%':Math.round(pc)+'%';$('prog').style.width=pc+'%';$('unit').textContent=c+exs()===1?'pessoa':'pessoas';
   $('undo').disabled=!undo.length;
   for(const[id,on]of[['t-o',tool==='o'],['t-v',tool==='v'],['v2',mode===2],['v3',mode===3]])$(id).setAttribute('aria-pressed',on);
-  $('tabs').innerHTML=['Salão todo',...names].map((t,i)=>`<button id="tab${i}" data-v="${i-1}" aria-pressed="${view===i-1}">${t}</button>`).join('');
-  $('hint').textContent=mode===3?'Arraste para girar, use a roda ou dois dedos para aproximar. Toque em uma cadeira para marcar.':view<0&&px(2*room().w)<26?'Toque em um bloco para abrir e marcar as cadeiras.':'Toque em uma cadeira ou arraste para marcar várias. O número marca a fileira inteira.';
+  $('tabs').innerHTML=['Todo',...names].map((t,i)=>`<button id="tab${i}" data-v="${i-1}" aria-pressed="${view===i-1}">${t.replace(' ','<br>')}</button>`).join('');
+  $('hint').textContent=mode===3?'Arraste para girar, use dois dedos para aproximar. Toque em uma cadeira para marcar.':view<0&&px(2*room().w)<26?'Toque em um bloco para abrir e marcar as cadeiras.':'Toque em uma cadeira ou arraste para marcar várias. O número marca a fileira inteira.';
   panel();
   $('extras').innerHTML=EX.map(([k,t])=>`<div class="row"><span>${t}</span><button id="m${k}" data-e="${k}" data-d="-1" aria-label="Menos, ${t}">−</button><output>${S.ex[k]}</output><button id="p${k}" data-e="${k}" data-d="1" aria-label="Mais, ${t}">+</button></div>`).join('');
   if(three)three.sync();
@@ -135,16 +145,23 @@ function hist(){
   $('hist').innerHTML=S.hist.length?S.hist.map(h=>`<div class="h"><div><span>${esc(h.nome)}<small>${esc(h.data.split('-').reverse().join('/'))} às ${esc(h.hora)} · ${+h.sent} sentados, ${+h.fora} fora das cadeiras</small></span><b>${+h.total}</b><button data-h="${+h.id}" aria-label="Excluir ${esc(h.nome)}">Excluir</button></div><span class="track"><i style="width:${h.total/m*100}%"></i></span></div>`).join(''):'<p class="hint" style="margin:0">Os cultos salvos aparecem aqui, com uma barra para comparar o público.</p>';
 }
 const done=()=>{store();paint()};
-let askFn;function ask(t,fn){$('askt').textContent=t;$('ask').hidden=false;askFn=fn;$('ask').scrollIntoView({block:'nearest'});$('yes').focus()}
+let askFn;function ask(t,fn){$('askt').textContent=t;$('ask').hidden=false;askFn=fn;$('yes').focus()}
 $('no').onclick=()=>$('ask').hidden=true;$('yes').onclick=()=>{$('ask').hidden=true;askFn()};
 const wipe=()=>{mark();occ.clear();S.ex={pe:0,eq:0,cr:0};done()};
 $('clear').onclick=()=>ask('Limpar a contagem atual? As reservas e o histórico ficam.',wipe);
 $('undo').onclick=()=>{const u=undo.pop();if(!u)return;const[a,b,c,d]=JSON.parse(u);occ=new Set(a);res=new Set(b);S.ex=c;S.blocks=d;store();draw();if(three)three.build()};
 $('t-o').onclick=()=>{tool='o';paint()};$('t-v').onclick=()=>{tool='v';paint()};
 $('flip').onclick=()=>{S.flip=!S.flip;store();draw();if(three)three.turn()};
-function go(v){view=v;edit=false;draw()}
+function go(v){view=v;edit=false;draw();scrollTo(0,0)}
+function page(p){document.body.dataset.p=p;for(const k of['c','e','h'])$('n'+k).setAttribute('aria-pressed',p===k);more(false);scrollTo(0,0)}
+function more(v){$('more').hidden=!v;$('mb').setAttribute('aria-expanded',v)}
+$('mb').onclick=()=>more($('more').hidden);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#more,#mb'))more(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){more(false);$('ask').hidden=true}});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.v!==undefined){go(+d.v);$('tab'+(view+1)).focus({preventScroll:true})}
+  if(t.closest('#more'))more(false);
+  if(d.p)page(d.p);
+  else if(d.v!==undefined){go(+d.v);$('tab'+(view+1)).focus({preventScroll:true})}
   else if(d.e){mark();S.ex[d.e]=Math.max(0,S.ex[d.e]+ +d.d);const i=t.id;done();$(i).focus()}
   else if(d.a==='edit'){edit=!edit;paint()}
   else if(d.a){const n=S.blocks[view].n;if(d.a==='del'&&n.length<2)return;mark();d.a==='add'?n.push(n[n.length-1]):n.pop();struct()}
@@ -191,20 +208,20 @@ $('v3').onclick=()=>{mode=3;$('svg').style.display='none';$('gl').hidden=false;p
   const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=start;s.onerror=()=>{s.remove();fail()};document.body.append(s)};
 function make3d(){
   const T=THREE,box=$('gl'),rd=new T.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(2,devicePixelRatio));box.append(rd.domElement);
-  const cam=new T.PerspectiveCamera(45,1,.1,200),ray=new T.Raycaster();let sc,M,az=S.flip?Math.PI:0,el=.62,dist=0;
-  const mat=(c,o={})=>new T.MeshLambertMaterial({color:c,...o}),RED=new T.Color('#e0222c'),BLK=new T.Color('#2a2a2f');
-  const render=()=>{const a=cam.aspect,d=dist||Math.max(22,33/Math.max(a,.75));cam.position.set(Math.sin(az)*Math.cos(el)*d,Math.sin(el)*d,-3+Math.cos(az)*Math.cos(el)*d);cam.lookAt(0,0,-3);rd.render(sc,cam)};
+  const cam=new T.PerspectiveCamera(45,1,.1,200),ray=new T.Raycaster();let sc,M,az=S.flip?Math.PI:0,el=.8,dist=0;
+  const mat=(c,o={})=>new T.MeshLambertMaterial({color:c,...o}),RED=new T.Color('#2abfcc'),BLK=new T.Color('#4b4b61');
+  const render=()=>{const a=cam.aspect,d=dist||Math.max(22,30/Math.max(a,.6));cam.position.set(Math.sin(az)*Math.cos(el)*d,Math.sin(el)*d,-3+Math.cos(az)*Math.cos(el)*d);cam.lookAt(0,0,-3);rd.render(sc,cam)};
   const cube=(w,h,d,x,y,z,m)=>{const b=new T.Mesh(new T.BoxGeometry(w,h,d),m);b.position.set(x,y,z);sc.add(b)};
   function build(){
     if(sc)sc.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
-    sc=new T.Scene();sc.background=new T.Color('#1b1b1e');sc.add(new T.HemisphereLight('#ffffff','#77736c',.85));const l=new T.DirectionalLight('#fff',.55);l.position.set(5,14,9);sc.add(l);
+    sc=new T.Scene();sc.background=new T.Color('#0c0c16');sc.add(new T.HemisphereLight('#ffffff','#77736c',.85));const l=new T.DirectionalLight('#fff',.55);l.position.set(5,14,9);sc.add(l);
     const q=room(),L=q.f-q.b,mz=(q.f+q.b)/2,wall=(w,x,z,r,c)=>{const p=new T.Mesh(new T.PlaneGeometry(w,4.6),mat(c));p.position.set(x,2.3,z);p.rotation.y=r;sc.add(p)};
-    const fl=new T.Mesh(new T.PlaneGeometry(q.w*2,L),mat('#aaa79f'));fl.rotation.x=-Math.PI/2;fl.position.z=mz;sc.add(fl);
-    wall(q.w*2,0,q.b,0,'#8f8b83');wall(L,-q.w,mz,Math.PI/2,'#2c2c30');wall(L,q.w,mz,-Math.PI/2,'#2c2c30');
+    const fl=new T.Mesh(new T.PlaneGeometry(q.w*2,L),mat('#34344a'));fl.rotation.x=-Math.PI/2;fl.position.z=mz;sc.add(fl);
+    wall(q.w*2,0,q.b,0,'#77736f');wall(L,-q.w,mz,Math.PI/2,'#1b1b29');wall(L,q.w,mz,-Math.PI/2,'#1b1b29');
     cube(4,1.3,1.1,0,.65,q.b+1,mat('#151517'));cube(1.7,.95,.06,0,3,q.b+.06,mat('#0b0b0c'));cube(.8,.8,.2,4,1.1,q.b+.12,mat('#d8232c'));cube(.06,2.1,1.6,q.w-.04,1.05,q.b+1.4,mat('#ffffff'));
-    for(const s of[-1,1])cube(q.w*.62,.25,2.4,s*q.w*.69,.125,3.8,mat('#232326'));
+    for(const s of[-1,1])cube(q.w*.62,.25,2.4,s*q.w*.69,.125,3.8,mat('#101019'));
     const n=seats.length,I=(g,c,k=n)=>{const m=new T.InstancedMesh(g,mat(c),k);m.frustumCulled=false;sc.add(m);return m};
-    M={seat:I(new T.BoxGeometry(.46,.07,.44),'#fff'),back:I(new T.BoxGeometry(.46,.36,.06),'#fff'),leg:I(new T.BoxGeometry(.03,.43,.03),'#111113',n*4),cov:I(new T.BoxGeometry(.34,.08,.08),'#fff'),body:I(new T.CylinderGeometry(.13,.18,.55,12),'#e0222c'),head:I(new T.SphereGeometry(.12,14,10),'#f3e9dc')};
+    M={seat:I(new T.BoxGeometry(.46,.07,.44),'#fff'),back:I(new T.BoxGeometry(.46,.36,.06),'#fff'),leg:I(new T.BoxGeometry(.03,.43,.03),'#111113',n*4),cov:I(new T.BoxGeometry(.34,.08,.08),'#fff'),body:I(new T.CylinderGeometry(.13,.18,.55,12),'#2abfcc'),head:I(new T.SphereGeometry(.12,14,10),'#f3e9dc')};
     const o=new T.Object3D(),put=(m,i,s,x,y,z)=>{o.rotation.y=-s.t;o.scale.setScalar(1);o.position.set(x,y,z).applyAxisAngle(new T.Vector3(0,1,0),-s.t);o.position.x+=s.x;o.position.z+=s.y;o.updateMatrix();m.setMatrixAt(i,o.matrix)};
     seats.forEach((s,i)=>{put(M.seat,i,s,0,.45,.03);put(M.back,i,s,0,.76,-.22);[[-.2,-.2],[.2,-.2],[-.2,.22],[.2,.22]].forEach((p,k)=>put(M.leg,i*4+k,s,p[0],.215,p[1]))});
     M.put=put;sync();
@@ -215,7 +232,7 @@ function make3d(){
       res.has(s.id)?M.put(M.cov,i,s,0,.87,-.22):M.cov.setMatrixAt(i,zero)});
     for(const k of['seat','back'])M[k].instanceColor.needsUpdate=true;for(const k of['body','head','cov'])M[k].instanceMatrix.needsUpdate=true;render()}
   const size=()=>{const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;rd.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();render()};
-  const ps=new Map();let moved=0,pinch=0;const zoom=k=>{dist=Math.min(45,Math.max(5,(dist||Math.max(22,33/Math.max(cam.aspect,.75)))*k));render()};
+  const ps=new Map();let moved=0,pinch=0;const zoom=k=>{dist=Math.min(65,Math.max(5,(dist||Math.max(22,30/Math.max(cam.aspect,.6)))*k));render()};
   box.onpointerdown=e=>{if(!ps.size)moved=0;ps.set(e.pointerId,[e.clientX,e.clientY]);pinch=0;box.setPointerCapture(e.pointerId)};
   box.onpointermove=e=>{const p=ps.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];ps.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
     if(ps.size>1){const[a,b]=[...ps.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;moved=99}
@@ -228,6 +245,6 @@ function make3d(){
   return{build,sync,size,turn(){az+=Math.PI;render()}};
 }
 layout();
-draw();hist();let lw=0;const ro=new ResizeObserver(()=>{const w=$('map').clientWidth;if(w!==lw&&mode===2&&on===null){lw=w;draw()}});ro.observe($('map'));
+page('c');draw();hist();let lw=0;const ro=new ResizeObserver(()=>{const w=$('map').clientWidth;if(w&&w!==lw&&mode===2&&on===null){lw=w;draw()}});ro.observe($('map'));
 }
 </script></body></html>

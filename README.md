@@ -1,4 +1,4 @@
-# Contagem do salão
+# Alcance Contagem
 
 Aplicativo web para contar as pessoas sentadas em um salão, com mapa das cadeiras em 2D e 3D.
 
