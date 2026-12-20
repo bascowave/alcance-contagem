@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contagem do salão</title>
+<meta name="claude:search" content="Contador de pessoas para um salão de igreja com quatro blocos de cadeiras. A pessoa toca nas cadeiras ocupadas em um mapa 2D, ou informa quantas há por fileira, vê o salão em 3D, soma quem está fora das cadeiras e salva cada culto em um histórico. Visual de concreto, preto e vermelho. Também: mapa de assentos, contagem de público, ocupação de cadeiras.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#1b1b1e);--ink:light-dark(#18181a,#f1efeb);--soft:light-dark(#57544f,#b5b1aa);--line:light-dark(#c6c2bb,#3d3d42);--card:light-dark(#fff,#27272b);--floor:light-dark(#cbc8c2,#48484d);--chair:light-dark(#2b2b2f,#111113);--red:#d8232c;--redtext:light-dark(#b5141d,#ff7b80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+header{background:#151517;color:#fff;padding:16px max(16px,2.5vw);display:flex;flex-wrap:wrap;gap:10px 32px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(20px,3vw,28px);font-weight:800;line-height:1.1;margin:0}
+h2{font-size:19px;font-weight:800;margin:0 0 10px}
+.tot{display:flex;gap:22px;align-items:baseline;font-variant-numeric:tabular-nums}
+.tot b{font-size:40px;line-height:1;font-weight:800}.tot span{font-size:14px;color:#d0cdc7}.tot span b{font-size:20px;color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:24px;padding:18px max(16px,2.5vw) 48px;max-width:1500px;margin:auto}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 14px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-weight:700;font-size:14px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.bar>i{flex:1}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+#map{background:var(--floor);border:8px solid #151517;border-radius:4px;overflow:hidden;position:relative}
+#svg{display:block;width:100%;max-height:72vh;user-select:none;-webkit-user-select:none;cursor:pointer}
+#gl{height:min(66vh,620px);touch-action:none;cursor:grab}#gl canvas{display:block}
+#glmsg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;pointer-events:none}
+.c rect{fill:var(--chair)}.c .p,.c .r{display:none}
+.c.o rect{fill:var(--red)}.c.o .p{display:block;fill:#fff}
+.c.v .r{display:block;fill:#fff}
+.lb circle{fill:var(--card)}.lb text,.tx{font-weight:800;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+.dk{fill:#19191b}.tw{fill:#fff!important}
+.hint{font-size:14px;color:var(--soft);margin:10px 0 0}
+section{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+aside section:last-child{border:0}
+.blk{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 0;font-size:15px}
+.blk span{display:flex;justify-content:space-between}.blk:hover span{text-decoration:underline}
+.track{display:block;height:9px;background:var(--line);margin-top:5px}.track i{display:block;height:100%;background:var(--red)}
+.row{display:flex;align-items:center;gap:6px;padding:4px 0;font-variant-numeric:tabular-nums}
+.row>span{flex:1;font-size:15px}.row output{width:54px;text-align:center;font-weight:800}.row button{min-width:44px;padding:4px 8px}
+label{display:block;font-size:14px;margin-bottom:10px}
+input{display:block;width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 10px;margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ask{background:var(--card);border:2px solid var(--red);border-radius:6px;padding:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ask span{flex:1 1 200px}
+.h{padding:10px 0}.h div{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px}.h small{font-size:13px;color:var(--soft);display:block}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.bar button{padding:8px 10px;font-size:13px}.tot{gap:16px}#map{border-width:5px}}
+</style></head><body>
+<header><h1>Contagem do salão</h1><div class="tot" aria-live="polite"><div><b id="total">0</b> <span>pessoas</span></div><span><b id="free">0</b> cadeiras livres</span><span><b id="pct">0%</b> ocupado</span></div></header>
+<main><div>
+<div id="ask" class="ask" hidden><span id="askt"></span><button id="yes" class="go">Confirmar</button><button id="no">Cancelar</button></div>
+<div class="bar" id="tabs"></div>
+<div class="bar"><div class="seg"><button id="t-o">Ocupar</button><button id="t-v">Reservar</button></div><button id="undo">Desfazer</button><button id="clear">Limpar</button><i></i><button id="flip">Girar 180°</button><div class="seg"><button id="v2">2D</button><button id="v3">3D</button></div></div>
+<div id="map"><svg id="svg" role="img" aria-label="Mapa das cadeiras do salão"></svg><div id="gl" hidden></div><div id="glmsg" hidden></div></div>
+<p class="hint" id="hint"></p>
+</div><aside>
+<section id="panel"></section>
+<section><h2>Fora das cadeiras</h2><div id="extras"></div></section>
+<section><h2>Salvar culto</h2>
+<label>Nome<input id="nome" placeholder="Culto de domingo"></label>
+<div class="two"><label>Data<input id="data" type="date"></label><label>Horário<input id="hora" type="time"></label></div>
+<p class="hint" style="margin:0 0 12px">Data e horário em branco usam o momento do salvamento.</p>
+<div class="bar"><button class="go" id="save">Salvar contagem</button><button id="copy">Copiar resumo</button></div><div id="msg" class="hint" role="status"></div></section>
+<section><h2>Histórico</h2><div id="hist"></div></section>
+</aside></main>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='salao-v1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// n = cadeiras por fileira, da frente para o fundo (estimadas pelas fotos)
+const base=()=>[{n:[6,7,6,6,6,5,5,4]},{n:[8,9,9,10,11,11,12,13]},{n:[8,9,9,10,11,11,12,13]},{n:[7,7,7,6,6,6,5,5]}];
+const names=['Lateral esquerda','Centro esquerda','Centro direita','Lateral direita'];
+const EX=[['pe','Em pé'],['eq','Equipe e músicos'],['cr','Crianças em outra sala']];
+let S={blocks:base(),occ:[],res:[],ex:{pe:0,eq:0,cr:0},hist:[],flip:false,nome:'',data:'',hora:''};
+let stored=null;try{stored=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(stored)S={...S,...stored};
+let occ=new Set(S.occ),res=new Set(S.res),seats=[],labels=[],view=-1,tool='o',mode=2,edit=false,undo=[],els={},three=null,canSave=true;
+
+function layout(){
+  const P=.56,R=.95,A=.9,G=1.1,a=.2;seats=[];labels=[];
+  S.blocks.forEach((b,bi)=>{const s=bi<2?-1:1,side=bi===0||bi===3,c=S.blocks[s<0?1:2].n;
+    b.n.forEach((n,r)=>{const x0=side?A+P*(c[Math.min(r,c.length-1)]||0)+G:A;
+      labels.push({b:bi,r,x:s*(x0-.42),y:-r*R});
+      for(let j=0;j<n;j++){const d=(j+.5)*P;seats.push({id:bi+'-'+r+'-'+j,b:bi,r,x:s*(x0+(side?d*Math.cos(a):d)),y:-r*R+(side?d*Math.sin(a):0),t:side?s*a:0})}
+    })});
+}
+const of=(b,r)=>seats.filter(s=>(b<0||s.b===b)&&(r===undefined||s.r===r));
+const cnt=l=>l.filter(s=>occ.has(s.id)).length;
+const exs=()=>EX.reduce((t,e)=>t+S.ex[e[0]],0);
+const room=()=>{const w=Math.max(...seats.map(s=>Math.abs(s.x)),10)+1,b=Math.min(...seats.map(s=>s.y),-4)-3.2;return{w,b,f:5}};
+function store(){S.occ=[...occ];S.res=[...res];try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canSave=false}}
+function mark(){undo.push(JSON.stringify([[...occ],[...res],S.ex,S.blocks]));if(undo.length>60)undo.shift()}
+
+function draw(){
+  layout();const f=S.flip?-1:1,q=room(),one=view>=0;els={};
+  let x0=-q.w,x1=q.w,y0=q.b,y1=q.f;
+  if(one){const l=of(view).concat(labels.filter(l=>l.b===view));x0=Math.min(...l.map(s=>s.x))-.6;x1=Math.max(...l.map(s=>s.x))+.6;y0=Math.min(...l.map(s=>s.y))-.7;y1=Math.max(...l.map(s=>s.y))+.7}
+  if(f<0)[x0,x1,y0,y1]=[-x1,-x0,-y1,-y0];
+  const T=(x,y,t,s=.55,c='')=>`<text class="tx ${c}" x="${f*x}" y="${f*y}" font-size="${s}">${t}</text>`;
+  const B=(x,y,w,h,c)=>`<rect class="${c}" x="${f*x-w/2}" y="${f*y-h/2}" width="${w}" height="${h}"/>`;
+  let o=`<g ${f<0?'transform="rotate(180)"':''}><path class="dk" d="M${-q.w} 5V2.4Q${-q.w*.55} 2.3 ${-q.w*.3} 5ZM${q.w} 5V2.4Q${q.w*.55} 2.3 ${q.w*.3} 5Z"/></g>`;
+  o+=B(0,q.b+1,4,1.2,'dk')+T(0,q.b+1,'Mesa de som',.5,'tw')+T(0,4.1,'Palco',.9);
+  o+=B(q.w-.15,q.b+1.4,.3,1.8,'tw')+T(q.w-1.5,q.b+1.4,'Entrada',.5);
+  if(one||px(x1-x0)>=26)o+=labels.filter(l=>!one||l.b===view).map(l=>`<g class="lb"><circle cx="${f*l.x}" cy="${f*l.y}" r=".27"/><text x="${f*l.x}" y="${f*l.y}" font-size=".3">${l.r+1}</text></g>`).join('');
+  o+=seats.filter(s=>!one||s.b===view).map(s=>`<g class="c" data-i="${s.id}" transform="translate(${f*s.x} ${f*s.y}) rotate(${s.t*57.3+(f<0?180:0)})"><rect x="-.24" y="-.2" width=".48" height=".46" rx=".09"/><rect x="-.24" y="-.34" width=".48" height=".11" rx=".05"/><rect class="r" x="-.24" y="-.2" width=".48" height=".13" style="fill:#fff"/><circle class="p" cy=".1" r=".12"/></g>`).join('');
+  const v=$('svg');v.setAttribute('viewBox',`${x0} ${y0} ${x1-x0} ${y1-y0}`);v.style.aspectRatio=(x1-x0)/(y1-y0);v.style.touchAction=one?'none':'pan-y';v.innerHTML=o;
+  v.querySelectorAll('.c').forEach(e=>els[e.dataset.i]=e);paint();
+}
+const px=w=>($('map').clientWidth||360)/w;
+function paint(){
+  for(const i in els){els[i].classList.toggle('o',occ.has(i));els[i].classList.toggle('v',res.has(i))}
+  const c=cnt(seats),n=seats.length;
+  $('total').textContent=c+exs();$('free').textContent=n-c;$('pct').textContent=(n?Math.round(c/n*100):0)+'%';
+  $('undo').disabled=!undo.length;
+  for(const[id,on]of[['t-o',tool==='o'],['t-v',tool==='v'],['v2',mode===2],['v3',mode===3]])$(id).setAttribute('aria-pressed',on);
+  $('tabs').innerHTML=['Salão todo',...names].map((t,i)=>`<button id="tab${i}" data-v="${i-1}" aria-pressed="${view===i-1}">${t}</button>`).join('');
+  $('hint').textContent=mode===3?'Arraste para girar, use a roda ou dois dedos para aproximar. Toque em uma cadeira para marcar.':view<0&&px(2*room().w)<26?'Toque em um bloco para abrir e marcar as cadeiras.':'Toque em uma cadeira ou arraste para marcar várias. O número marca a fileira inteira.';
+  panel();
+  $('extras').innerHTML=EX.map(([k,t])=>`<div class="row"><span>${t}</span><button id="m${k}" data-e="${k}" data-d="-1" aria-label="Menos, ${t}">−</button><output>${S.ex[k]}</output><button id="p${k}" data-e="${k}" data-d="1" aria-label="Mais, ${t}">+</button></div>`).join('');
+  if(three)three.sync();
+}
+function panel(){
+  let h;
+  if(view<0)h='<h2>Por bloco</h2>'+names.map((t,i)=>{const l=of(i),c=cnt(l);return`<button class="blk" id="b${i}" data-v="${i}"><span>${t}<b>${c} de ${l.length}</b></span><span class="track"><i style="width:${l.length?c/l.length*100:0}%"></i></span></button>`}).join('')+`<p class="hint">${seats.length} cadeiras, quantidade estimada pelas fotos. Abra um bloco para corrigir cada fileira.</p>`;
+  else{const b=S.blocks[view];
+    h=`<h2>${names[view]}</h2><div class="bar"><button id="ed" data-a="edit" aria-pressed="${edit}">${edit?'Concluir ajuste':'Ajustar cadeiras'}</button>${edit?'<button id="ar" data-a="add">+ Fileira</button><button id="dr" data-a="del">− Fileira</button>':''}</div>`+
+    b.n.map((n,r)=>`<div class="row"><span>Fileira ${r+1}</span><button id="rm${r}" data-r="${r}" data-d="-1" aria-label="Menos na fileira ${r+1}">−</button><output>${edit?n:cnt(of(view,r))+'/'+n}</output><button id="rp${r}" data-r="${r}" data-d="1" aria-label="Mais na fileira ${r+1}">+</button>${edit?'':`<button id="rf${r}" data-r="${r}" data-d="9">Cheia</button>`}</div>`).join('')+`<p class="hint">${edit?'Agora + e − mudam o número de cadeiras da fileira.':'Fileira 1 é a mais próxima do palco.'}</p>`}
+  const fo=document.activeElement?.id;$('panel').innerHTML=h;if(fo&&$('panel').querySelector('#'+CSS.escape(fo)))$(fo).focus();
+}
+function hist(){
+  const m=Math.max(1,...S.hist.map(h=>h.total));
+  $('hist').innerHTML=S.hist.length?S.hist.map(h=>`<div class="h"><div><span>${esc(h.nome)}<small>${esc(h.data.split('-').reverse().join('/'))} às ${esc(h.hora)} · ${+h.sent} sentados, ${+h.fora} fora das cadeiras</small></span><b>${+h.total}</b><button data-h="${+h.id}" aria-label="Excluir ${esc(h.nome)}">Excluir</button></div><span class="track"><i style="width:${h.total/m*100}%"></i></span></div>`).join(''):'<p class="hint" style="margin:0">Os cultos salvos aparecem aqui, com uma barra para comparar o público.</p>';
+}
+const done=()=>{store();paint()};
+let askFn;function ask(t,fn){$('askt').textContent=t;$('ask').hidden=false;askFn=fn;$('ask').scrollIntoView({block:'nearest'});$('yes').focus()}
+$('no').onclick=()=>$('ask').hidden=true;$('yes').onclick=()=>{$('ask').hidden=true;askFn()};
+const wipe=()=>{mark();occ.clear();S.ex={pe:0,eq:0,cr:0};done()};
+$('clear').onclick=()=>ask('Limpar a contagem atual? As reservas e o histórico ficam.',wipe);
+$('undo').onclick=()=>{const u=undo.pop();if(!u)return;const[a,b,c,d]=JSON.parse(u);occ=new Set(a);res=new Set(b);S.ex=c;S.blocks=d;store();draw();if(three)three.build()};
+$('t-o').onclick=()=>{tool='o';paint()};$('t-v').onclick=()=>{tool='v';paint()};
+$('flip').onclick=()=>{S.flip=!S.flip;store();draw();if(three)three.turn()};
+function go(v){view=v;edit=false;draw()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.v!==undefined){go(+d.v);$('tab'+(view+1)).focus({preventScroll:true})}
+  else if(d.e){mark();S.ex[d.e]=Math.max(0,S.ex[d.e]+ +d.d);const i=t.id;done();$(i).focus()}
+  else if(d.a==='edit'){edit=!edit;paint()}
+  else if(d.a){const n=S.blocks[view].n;if(d.a==='del'&&n.length<2)return;mark();d.a==='add'?n.push(n[n.length-1]):n.pop();struct()}
+  else if(d.r!==undefined){const r=+d.r,k=+d.d,n=S.blocks[view].n;mark();
+    if(edit){n[r]=Math.min(20,Math.max(1,n[r]+k));return struct()}
+    const l=of(view,r);
+    if(k===9)l.forEach(s=>occ.add(s.id));else if(k>0){const s=l.find(s=>!occ.has(s.id));if(s)occ.add(s.id)}else{const s=l.reverse().find(s=>occ.has(s.id));if(s)occ.delete(s.id)}
+    done()}
+  else if(d.h){const h=S.hist.find(h=>h.id===+d.h);ask(`Excluir "${h.nome}" do histórico? Não dá para desfazer.`,()=>{S.hist=S.hist.filter(x=>x!==h);store();hist()})}
+});
+function struct(){layout();const ok=new Set(seats.map(s=>s.id));for(const z of[occ,res])for(const i of z)if(!ok.has(i))z.delete(i);store();draw();if(three)three.build()}
+
+// marcação por toque e arraste
+let on=null;const set=()=>tool==='o'?occ:res;
+function hit(e){const v=$('svg'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(v.getScreenCTM().inverse()),f=S.flip?-1:1,x=p.x*f,y=p.y*f;
+  const near=(l,m)=>{let b=null;for(const s of l){const d=Math.hypot(s.x-x,s.y-y);if(d<m){m=d;b=s}}return b};
+  return{s:near(of(view),.45),l:near(labels.filter(l=>view<0||l.b===view),.36),b:near(seats,1.2)}}
+const small=()=>view<0&&px(2*room().w)<26;
+const apply=(id,v)=>{const z=set();if(z.has(id)===v)return;v?z.add(id):z.delete(id);const c=els[id];if(c)c.classList.toggle(tool==='o'?'o':'v',v);$('total').textContent=cnt(seats)+exs()};
+$('svg').addEventListener('pointerdown',e=>{if(small()||e.button)return;const h=hit(e);
+  if(h.l){const l=of(h.l.b,h.l.r),v=!l.every(s=>set().has(s.id));mark();l.forEach(s=>apply(s.id,v));done();return}
+  if(h.s){mark();on=!set().has(h.s.id);apply(h.s.id,on);$('svg').setPointerCapture(e.pointerId)}});
+$('svg').addEventListener('pointermove',e=>{if(on===null)return;const h=hit(e);if(h.s)apply(h.s.id,on)});
+const end=()=>{if(on===null)return;on=null;done()};
+$('svg').addEventListener('pointerup',end);$('svg').addEventListener('pointercancel',end);
+$('svg').addEventListener('click',e=>{if(small()){const h=hit(e);if(h.b)go(h.b.b)}});
+
+// salvar
+for(const i of['nome','data','hora']){$(i).value=S[i];$(i).oninput=()=>{S[i]=$(i).value;store()}}
+const p2=n=>String(n).padStart(2,'0');
+function rec(){const d=new Date(),s=cnt(seats);return{id:Date.now(),nome:S.nome.trim()||'Culto',data:S.data||`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,hora:S.hora||p2(d.getHours())+':'+p2(d.getMinutes()),sent:s,fora:exs(),total:s+exs(),lug:seats.length}}
+$('save').onclick=()=>{const r=rec();S.hist.unshift(r);S.hist.sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));S.data=S.hora=$('data').value=$('hora').value='';store();hist();$('msg').textContent=canSave?`Salvo neste aparelho: ${r.total} pessoas.`:'Este navegador bloqueou o armazenamento. Copie o resumo para não perder.'};
+$('copy').onclick=async()=>{const r=rec(),t=`${r.nome}, ${r.data.split('-').reverse().join('/')} às ${r.hora}\nTotal: ${r.total} pessoas\nSentados: ${r.sent} de ${r.lug} cadeiras\n`+names.map((n,i)=>`${n}: ${cnt(of(i))}`).join('\n')+'\n'+EX.map(e=>`${e[1]}: ${S.ex[e[0]]}`).join('\n');
+  try{await navigator.clipboard.writeText(t);$('msg').textContent='Resumo copiado.'}catch(e){$('msg').style.whiteSpace='pre-line';$('msg').textContent=t}};
+
+// 3D
+$('v2').onclick=()=>{mode=2;$('svg').style.display='';$('gl').hidden=$('glmsg').hidden=true;draw()};
+$('v3').onclick=()=>{mode=3;$('svg').style.display='none';$('gl').hidden=false;paint();
+  if(three){three.size();return}
+  $('glmsg').hidden=false;$('glmsg').textContent='Carregando o 3D…';
+  const fail=()=>$('glmsg').textContent='Não foi possível abrir o 3D neste aparelho. A contagem em 2D continua funcionando.';
+  const start=()=>{if(three)return;try{three=make3d();$('glmsg').hidden=true;if(mode!==3)return;three.size()}catch(e){console.error(e);fail()}};
+  if(window.THREE)return start();
+  const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=start;s.onerror=()=>{s.remove();fail()};document.body.append(s)};
+function make3d(){
+  const T=THREE,box=$('gl'),rd=new T.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(2,devicePixelRatio));box.append(rd.domElement);
+  const cam=new T.PerspectiveCamera(45,1,.1,200),ray=new T.Raycaster();let sc,M,az=S.flip?Math.PI:0,el=.62,dist=0;
+  const mat=(c,o={})=>new T.MeshLambertMaterial({color:c,...o}),RED=new T.Color('#e0222c'),BLK=new T.Color('#2a2a2f');
+  const render=()=>{const a=cam.aspect,d=dist||Math.max(22,33/Math.max(a,.75));cam.position.set(Math.sin(az)*Math.cos(el)*d,Math.sin(el)*d,-3+Math.cos(az)*Math.cos(el)*d);cam.lookAt(0,0,-3);rd.render(sc,cam)};
+  const cube=(w,h,d,x,y,z,m)=>{const b=new T.Mesh(new T.BoxGeometry(w,h,d),m);b.position.set(x,y,z);sc.add(b)};
+  function build(){
+    if(sc)sc.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+    sc=new T.Scene();sc.background=new T.Color('#1b1b1e');sc.add(new T.HemisphereLight('#ffffff','#77736c',.85));const l=new T.DirectionalLight('#fff',.55);l.position.set(5,14,9);sc.add(l);
+    const q=room(),L=q.f-q.b,mz=(q.f+q.b)/2,wall=(w,x,z,r,c)=>{const p=new T.Mesh(new T.PlaneGeometry(w,4.6),mat(c));p.position.set(x,2.3,z);p.rotation.y=r;sc.add(p)};
+    const fl=new T.Mesh(new T.PlaneGeometry(q.w*2,L),mat('#aaa79f'));fl.rotation.x=-Math.PI/2;fl.position.z=mz;sc.add(fl);
+    wall(q.w*2,0,q.b,0,'#8f8b83');wall(L,-q.w,mz,Math.PI/2,'#2c2c30');wall(L,q.w,mz,-Math.PI/2,'#2c2c30');
+    cube(4,1.3,1.1,0,.65,q.b+1,mat('#151517'));cube(1.7,.95,.06,0,3,q.b+.06,mat('#0b0b0c'));cube(.8,.8,.2,4,1.1,q.b+.12,mat('#d8232c'));cube(.06,2.1,1.6,q.w-.04,1.05,q.b+1.4,mat('#ffffff'));
+    for(const s of[-1,1])cube(q.w*.62,.25,2.4,s*q.w*.69,.125,3.8,mat('#232326'));
+    const n=seats.length,I=(g,c,k=n)=>{const m=new T.InstancedMesh(g,mat(c),k);m.frustumCulled=false;sc.add(m);return m};
+    M={seat:I(new T.BoxGeometry(.46,.07,.44),'#fff'),back:I(new T.BoxGeometry(.46,.36,.06),'#fff'),leg:I(new T.BoxGeometry(.03,.43,.03),'#111113',n*4),cov:I(new T.BoxGeometry(.34,.08,.08),'#fff'),body:I(new T.CylinderGeometry(.13,.18,.55,12),'#e0222c'),head:I(new T.SphereGeometry(.12,14,10),'#f3e9dc')};
+    const o=new T.Object3D(),put=(m,i,s,x,y,z)=>{o.rotation.y=-s.t;o.scale.setScalar(1);o.position.set(x,y,z).applyAxisAngle(new T.Vector3(0,1,0),-s.t);o.position.x+=s.x;o.position.z+=s.y;o.updateMatrix();m.setMatrixAt(i,o.matrix)};
+    seats.forEach((s,i)=>{put(M.seat,i,s,0,.45,.03);put(M.back,i,s,0,.76,-.22);[[-.2,-.2],[.2,-.2],[-.2,.22],[.2,.22]].forEach((p,k)=>put(M.leg,i*4+k,s,p[0],.215,p[1]))});
+    M.put=put;sync();
+  }
+  function sync(){const zero=new T.Matrix4().makeScale(0,0,0);
+    seats.forEach((s,i)=>{const a=occ.has(s.id),c=a?RED:BLK;M.seat.setColorAt(i,c);M.back.setColorAt(i,c);
+      if(a){M.put(M.body,i,s,0,.76,0);M.put(M.head,i,s,0,1.17,0)}else{M.body.setMatrixAt(i,zero);M.head.setMatrixAt(i,zero)}
+      res.has(s.id)?M.put(M.cov,i,s,0,.87,-.22):M.cov.setMatrixAt(i,zero)});
+    for(const k of['seat','back'])M[k].instanceColor.needsUpdate=true;for(const k of['body','head','cov'])M[k].instanceMatrix.needsUpdate=true;render()}
+  const size=()=>{const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;rd.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();render()};
+  const ps=new Map();let moved=0,pinch=0;const zoom=k=>{dist=Math.min(45,Math.max(5,(dist||Math.max(22,33/Math.max(cam.aspect,.75)))*k));render()};
+  box.onpointerdown=e=>{if(!ps.size)moved=0;ps.set(e.pointerId,[e.clientX,e.clientY]);pinch=0;box.setPointerCapture(e.pointerId)};
+  box.onpointermove=e=>{const p=ps.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];ps.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+    if(ps.size>1){const[a,b]=[...ps.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;moved=99}
+    else if(moved>6){az-=dx*.006;el=Math.min(1.5,Math.max(.12,el+dy*.005));render()}};
+  box.onpointercancel=e=>ps.delete(e.pointerId);
+  box.onpointerup=e=>{ps.delete(e.pointerId);if(moved>6)return;const r=box.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);
+    const h=ray.intersectObjects([M.seat,M.back,M.body,M.head])[0];if(h){mark();const id=seats[h.instanceId].id;apply(id,!set().has(id));done()}};
+  box.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)},{passive:false});
+  const ro3=new ResizeObserver(size);ro3.observe(box);build();
+  return{build,sync,size,turn(){az+=Math.PI;render()}};
+}
+layout();
+draw();hist();let lw=0;const ro=new ResizeObserver(()=>{const w=$('map').clientWidth;if(w!==lw&&mode===2&&on===null){lw=w;draw()}});ro.observe($('map'));
+}
+</script></body></html>
