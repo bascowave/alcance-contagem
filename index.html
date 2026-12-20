@@ -175,7 +175,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
 function struct(){layout();const ok=new Set(seats.map(s=>s.id));for(const z of[occ,res])for(const i of z)if(!ok.has(i))z.delete(i);store();draw();if(three)three.build()}
 
 // marcação por toque e arraste
-let on=null;const set=()=>tool==='o'?occ:res;
+let on=null,last=[0,0];const set=()=>tool==='o'?occ:res;
 function hit(e){const v=$('svg'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(v.getScreenCTM().inverse()),f=S.flip?-1:1,x=p.x*f,y=p.y*f;
   const near=(l,m)=>{let b=null;for(const s of l){const d=Math.hypot(s.x-x,s.y-y);if(d<m){m=d;b=s}}return b};
   return{s:near(of(view),.45),l:near(labels.filter(l=>view<0||l.b===view),.36),b:near(seats,1.2)}}
@@ -183,8 +183,11 @@ const small=()=>view<0&&px(2*room().w)<26;
 const apply=(id,v)=>{const z=set();if(z.has(id)===v)return;v?z.add(id):z.delete(id);const c=els[id];if(c)c.classList.toggle(tool==='o'?'o':'v',v);$('total').textContent=cnt(seats)+exs()};
 $('svg').addEventListener('pointerdown',e=>{if(small()||e.button)return;const h=hit(e);
   if(h.l){const l=of(h.l.b,h.l.r),v=!l.every(s=>set().has(s.id));mark();l.forEach(s=>apply(s.id,v));done();return}
-  if(h.s){mark();on=!set().has(h.s.id);apply(h.s.id,on);$('svg').setPointerCapture(e.pointerId)}});
-$('svg').addEventListener('pointermove',e=>{if(on===null)return;const h=hit(e);if(h.s)apply(h.s.id,on)});
+  if(h.s){mark();last=[e.clientX,e.clientY];on=!set().has(h.s.id);apply(h.s.id,on);$('svg').setPointerCapture(e.pointerId)}});
+$('svg').addEventListener('pointermove',e=>{if(on===null)return;
+  const dx=e.clientX-last[0],dy=e.clientY-last[1],n=Math.ceil(Math.hypot(dx,dy)/6);
+  for(let i=1;i<=n;i++){const h=hit({clientX:last[0]+dx*i/n,clientY:last[1]+dy*i/n});if(h.s)apply(h.s.id,on)}
+  last=[e.clientX,e.clientY]});
 const end=()=>{if(on===null)return;on=null;done()};
 $('svg').addEventListener('pointerup',end);$('svg').addEventListener('pointercancel',end);
 $('svg').addEventListener('click',e=>{if(small()){const h=hit(e);if(h.b)go(h.b.b)}});
